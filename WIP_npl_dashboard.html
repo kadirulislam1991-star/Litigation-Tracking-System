@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NPL Litigation Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #0f172a;
+            --secondary: #1e293b;
+            --accent: #3b82f6;
+            --accent-bright: #60a5fa;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --border: #334155;
+            --card-bg: #1e293b;
+            --hover: #2d3748;
+        }
+
+        body {
+            font-family: 'IBM Plex Sans', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .dashboard {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .header {
+            margin-bottom: 2rem;
+            animation: fadeInDown 0.6s ease-out;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 1rem;
+        }
+
+        .filters {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            animation: fadeIn 0.6s ease-out 0.2s backwards;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .filter-group label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 500;
+        }
+
+        select {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            font-family: inherit;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            min-width: 200px;
+        }
+
+        select:hover {
+            border-color: var(--accent);
+            background: var(--hover);
+        }
+
+        select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .kpi-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s;
+            animation: fadeInUp 0.6s ease-out backwards;
+        }
+
+        .kpi-card:nth-child(1) { animation-delay: 0.1s; }
+        .kpi-card:nth-child(2) { animation-delay: 0.2s; }
+        .kpi-card:nth-child(3) { animation-delay: 0.3s; }
+        .kpi-card:nth-child(4) { animation-delay: 0.4s; }
+        .kpi-card:nth-child(5) { animation-delay: 0.5s; }
+        .kpi-card:nth-child(6) { animation-delay: 0.6s; }
+
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent) 0%, var(--accent-bright) 100%);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s;
+        }
+
+        .kpi-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border-color: var(--accent);
+        }
+
+        .kpi-label {
+            font-size: 0.875rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .kpi-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .kpi-change {
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .chart-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            animation: fadeIn 0.8s ease-out backwards;
+        }
+
+        .chart-card.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .chart-title {
+            font-size: 1.125rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .chart-title::before {
+            content: '';
+            width: 4px;
+            height: 20px;
+            background: linear-gradient(180deg, var(--accent) 0%, var(--accent-bright) 100%);
+            border-radius: 2px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+        }
+
+        .chart-container.tall {
+            height: 400px;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            border-radius: 0.5rem;
+            border: 1px solid var(--border);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        thead {
+            background: var(--secondary);
+            position: sticky;
+            top: 0;
+        }
+
+        th {
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            border-bottom: 2px solid var(--border);
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        tbody tr {
+            transition: background 0.2s;
+        }
+
+        tbody tr:hover {
+            background: var(--hover);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .badge-success {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+        }
+
+        .badge-warning {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+        }
+
+        .badge-info {
+            background: rgba(59, 130, 246, 0.1);
+            color: var(--accent-bright);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+            to {
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeInDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 300px;
+            color: var(--text-muted);
+        }
+
+        @media (max-width: 1024px) {
+            .chart-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .dashboard {
+                padding: 1rem;
+            }
+
+            .header h1 {
+                font-size: 1.75rem;
+            }
+
+            .kpi-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="header">
+            <h1>NPL Litigation Dashboard</h1>
+            <p>Non-Performing Loan Suits Analysis & Performance Tracking</p>
+        </div>
+
+        <div class="filters">
+            <div class="filter-group">
+                <label>Filter by Law Firm</label>
+                <select id="lawFirmFilter">
+                    <option value="all">All Law Firms</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Filter by Suit Type</label>
+                <select id="suitTypeFilter">
+                    <option value="all">All Suit Types</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Filter by Unit</label>
+                <select id="unitFilter">
+                    <option value="all">All Units</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <div class="kpi-label">Total Suits Filed</div>
+                <div class="kpi-value" id="totalSuits">-</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Active Suits</div>
+                <div class="kpi-value" id="activeSuits">-</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Total Suit Value</div>
+                <div class="kpi-value" id="totalValue">-</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Average Suit Value</div>
+                <div class="kpi-value" id="avgValue">-</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Total Borrowers</div>
+                <div class="kpi-value" id="totalBorrowers">-</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Law Firms Engaged</div>
+                <div class="kpi-value" id="totalLawFirms">-</div>
+            </div>
+        </div>
+
+        <div class="chart-grid">
+            <div class="chart-card">
+                <div class="chart-title">Suit Value by Law Firm</div>
+                <div class="chart-container">
+                    <canvas id="lawFirmChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">Suit Distribution by Type</div>
+                <div class="chart-container">
+                    <canvas id="suitTypeChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-grid">
+            <div class="chart-card">
+                <div class="chart-title">Top 10 Units by Suit Value</div>
+                <div class="chart-container">
+                    <canvas id="unitChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">Top Courts by Suit Value</div>
+                <div class="chart-container">
+                    <canvas id="courtChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-card full-width">
+            <div class="chart-title">Law Firm Performance Details</div>
+            <div class="table-container">
+                <table id="lawFirmTable">
+                    <thead>
+                        <tr>
+                            <th>Law Firm</th>
+                            <th>Total Suit Value</th>
+                            <th>Total Suits</th>
+                            <th>Active Suits</th>
+                            <th>Avg Value per Suit</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="chart-card full-width">
+            <div class="chart-title">Detailed Suit Records</div>
+            <div class="table-container">
+                <table id="detailsTable">
+                    <thead>
+                        <tr>
+                            <th>Borrower</th>
+                            <th>Unit</th>
+                            <th>Suit Type</th>
+                            <th>Legal Counsel</th>
+                            <th>Suit Value</th>
+                            <th>Filing Date</th>
+                            <th>Court</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Load data from the embedded JSON
+        const dashboardData = {"summary": {"total_suits": 68, "active_suits": 59, "total_suit_value": 11986586390.986599, "avg_suit_value": 176273329.27921468, "total_borrowers": 39, "total_law_firms": 8}, "law_firms": [{"law_firm": "Abdur Razzaque & Associates", "total_value": 6255062462.33, "total_suits": 23, "active_suits": 20}, {"law_firm": "Lex Juris", "total_value": 2013921715.0, "total_suits": 4, "active_suits": 4}, {"law_firm": "Tanjib Alam & Associates", "total_value": 1728998374.0, "total_suits": 1, "active_suits": 1}, {"law_firm": "Legal Sanctuary", "total_value": 1162930357.2166, "total_suits": 14, "active_suits": 11}, {"law_firm": "Bakiruddin Bhuiyan & Associates", "total_value": 392356868.44, "total_suits": 12, "active_suits": 10}, {"law_firm": "Azad & Co.", "total_value": 381359367.0, "total_suits": 6, "active_suits": 6}, {"law_firm": "Sadat Sarwat & Associates", "total_value": 28382976.0, "total_suits": 3, "active_suits": 3}, {"law_firm": "Rahman's Chamber", "total_value": 23574271.0, "total_suits": 5, "active_suits": 4}], "suit_types": [{"suit_type": "Arbitration", "total_value": 0.0, "count": 1}, {"suit_type": "Artha Execution", "total_value": 731451444.6566, "count": 11}, {"suit_type": "Artha Rin", "total_value": 8674043239.0, "count": 27}, {"suit_type": "Artha Rin ", "total_value": 2133730903.0, "count": 2}, {"suit_type": "Criminal (C.R)", "total_value": 0.0, "count": 2}, {"suit_type": "Money Execution", "total_value": 23574271.0, "count": 4}, {"suit_type": "NI suit", "total_value": 423786533.33, "count": 21}], "units": [{"unit": "SHS", "total_value": 7133571667.440001, "total_suits": 12, "active_suits": 11}, {"unit": "LIU", "total_value": 2148524113.4, "total_suits": 7, "active_suits": 6}, {"unit": "IEEF-Brick", "total_value": 1601683882.9966002, "total_suits": 12, "active_suits": 11}, {"unit": "IEEF", "total_value": 462514768.33, "total_suits": 11, "active_suits": 10}, {"unit": "SIP", "total_value": 410500299.82, "total_suits": 11, "active_suits": 10}, {"unit": "Bio Electricity", "total_value": 184589480.0, "total_suits": 5, "active_suits": 3}, {"unit": "Biogas ", "total_value": 45202179.0, "total_suits": 10, "active_suits": 8}], "time_series": [{"month": "2016-01", "value": 7866560.0, "count": 1}, {"month": "2017-03", "value": 1743453902.0, "count": 1}, {"month": "2017-07", "value": 0.0, "count": 1}, {"month": "2019-07", "value": 108941717.0, "count": 1}], "courts": [{"court": "Artha Rin Adalat # 04", "total_value": 9487693451.6566, "count": 33}, {"court": "Artha Rin Adalat # 02", "total_value": 2002673016.0, "count": 3}, {"court": "Joint Metropolitan Session Judge Court # 04", "total_value": 201581454.0, "count": 5}, {"court": "Joint Metropolitan Session Judge Court # 07", "total_value": 64000000.0, "count": 3}, {"court": "Joint Metropolitan Session Judge Court # 02", "total_value": 57085008.0, "count": 2}, {"court": "Artha Rin Adalat # 01", "total_value": 48859119.0, "count": 1}, {"court": "Joint Metropolitan Session Judge Court # 03", "total_value": 42602530.0, "count": 3}, {"court": "Joint Session Judge Court # 05", "total_value": 28542504.0, "count": 1}, {"court": "District Judge Court, Dhaka", "total_value": 23574271.0, "count": 4}, {"court": "CMM Court # 20", "total_value": 21020813.0, "count": 3}], "raw_data": [{"SN": 1.0, "Name of The Borrowers": "Save Our Urban Life - SOUL", "Unit": "Biogas ", "Total Number of Suits Filed": 1, "Active Suit": 0, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Arbitration", "Suit Number": "392/2017", "Suit Filing Date": "2017-07-25", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Arbitration Tribunal, Dhaka", "Legal Counsel": "Rahman's Chamber", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 2.0, "Name of The Borrowers": "Click House Studio Limited - CHSL", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "150/2014", "Suit Filing Date": "", "Suit Value (For IDCOL)": 37610420.0, "Proceeding Court": "Artha Rin Adalat # 02", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.003137709000143813, "Suit Value (For IDCOL)After Adjusment ": 37610420.0, "Percentage of Total Loan after Adjustment": 0.003191712294903194, "Percentage After Recovery Amount": 0.003191712294903194}, {"SN": 3.0, "Name of The Borrowers": "Click House Studio Limited - CHSL", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "13524/17", "Suit Filing Date": "", "Suit Value (For IDCOL)": 954223.33, "Proceeding Court": "Additional Metropolitan Session Judge Court # 02", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 7.960759626423209e-05, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 4.0, "Name of The Borrowers": "Thermex Trade Limited", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "1668/2014", "Suit Filing Date": "", "Suit Value (For IDCOL)": 39906170.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.0033292355887083696, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 5.0, "Name of The Borrowers": "Panama Hilli Port Link Limited - PHPLL", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Execution", "Suit Number": "102/2015", "Suit Filing Date": "", "Suit Value (For IDCOL)": 111952000.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.009339773338986912, "Suit Value (For IDCOL)After Adjusment ": 111952000.0, "Percentage of Total Loan after Adjustment": 0.009500520729069295, "Percentage After Recovery Amount": 0.009500520729069295}, {"SN": 6.0, "Name of The Borrowers": "Samaj Unnayan Kendra - SUK", "Unit": "Biogas ", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Money Execution", "Suit Number": "24/2020", "Suit Filing Date": "2016-01-28", "Suit Value (For IDCOL)": 7866560.0, "Proceeding Court": "District Judge Court, Dhaka", "Legal Counsel": "Rahman's Chamber", "Percentage of Total Loan": 0.0006562802572311427, "Suit Value (For IDCOL)After Adjusment ": 7866560.0, "Percentage of Total Loan after Adjustment": 0.0006675755354658009, "Percentage After Recovery Amount": 0.0006675755354658009}, {"SN": 7.0, "Name of The Borrowers": "Bhelabazar Samaj Unnayan Sangstha - BSUS", "Unit": "Biogas ", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Money Execution", "Suit Number": "11/2018", "Suit Filing Date": "", "Suit Value (For IDCOL)": 2227239.0, "Proceeding Court": "District Judge Court, Dhaka", "Legal Counsel": "Rahman's Chamber", "Percentage of Total Loan": 0.00018581094961904988, "Suit Value (For IDCOL)After Adjusment ": 2227239.0, "Percentage of Total Loan after Adjustment": 0.00018900895283774802, "Percentage After Recovery Amount": 0.00018900895283774802}, {"SN": 8.0, "Name of The Borrowers": "Kamrul Biogas", "Unit": "Biogas ", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Money Execution", "Suit Number": "12/2018", "Suit Filing Date": "", "Suit Value (For IDCOL)": 7653361.0, "Proceeding Court": "District Judge Court, Dhaka", "Legal Counsel": "Rahman's Chamber", "Percentage of Total Loan": 0.0006384937921738086, "Suit Value (For IDCOL)After Adjusment ": 7653361.0, "Percentage of Total Loan after Adjustment": 0.0006494829465087761, "Percentage After Recovery Amount": 0.0006494829465087761}, {"SN": 9.0, "Name of The Borrowers": "Phenix Agro Limited - PAL", "Unit": "Bio Electricity", "Total Number of Suits Filed": 1, "Active Suit": 0, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "NI suit", "Suit Number": "21842/2018", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Additional Metropolitan Session Judge Court # 05", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 10.0, "Name of The Borrowers": "CCDR", "Unit": "Biogas ", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "17116/2020", "Suit Filing Date": "", "Suit Value (For IDCOL)": 700000.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 5.83986113449589e-05, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 11.0, "Name of The Borrowers": "CCDR", "Unit": "Biogas ", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Execution", "Suit Number": "221/2020", "Suit Filing Date": "", "Suit Value (For IDCOL)": 6188250.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.0005162645809363456, "Suit Value (For IDCOL)After Adjusment ": 6188250.0, "Percentage of Total Loan after Adjustment": 0.0005251500411038933, "Percentage After Recovery Amount": 0.0005251500411038933}, {"SN": 12.0, "Name of The Borrowers": "Dreams Power Private Limited - DPPL", "Unit": "Bio Electricity", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "234/2018", "Suit Filing Date": "", "Suit Value (For IDCOL)": 12933420.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.0010789910970587404, "Suit Value (For IDCOL)After Adjusment ": 12933420.0, "Percentage of Total Loan after Adjustment": 0.001097561676502067, "Percentage After Recovery Amount": 0.001097561676502067}, {"SN": 13.0, "Name of The Borrowers": "Quantum Power Systems Limited - QPSL", "Unit": "LIU", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Criminal (C.R)", "Suit Number": "1226/2018", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "CMM Court # 24", "Legal Counsel": "Lex Juris", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 14.0, "Name of The Borrowers": "Quantum Power Systems Limited - QPSL", "Unit": "LIU", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin ", "Suit Number": "239/2017", "Suit Filing Date": "2017-03-16", "Suit Value (For IDCOL)": 1743453902.0, "Proceeding Court": "Artha Rin Adalat # 02", "Legal Counsel": "Lex Juris", "Percentage of Total Loan": 0.14545040974392867, "Suit Value (For IDCOL)After Adjusment ": 1743453902.0, "Percentage of Total Loan after Adjustment": 0.1479537653291388, "Percentage After Recovery Amount": 0.1479537653291388}, {"SN": 15.0, "Name of The Borrowers": "A H Auto Bricks Limited - AHAL", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "21675/2019", "Suit Filing Date": "", "Suit Value (For IDCOL)": 32602530.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 03", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.00271991782618909, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 16.0, "Name of The Borrowers": "MAKS Renewable Energy Limited - MAKS SHS", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": " 17880/20", "Suit Filing Date": "", "Suit Value (For IDCOL)": 5000000.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 03", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.00041713293817827787, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 17.0, "Name of The Borrowers": "MAKS Renewable Energy Limited - MAKS SHS", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "17879/20 ", "Suit Filing Date": "", "Suit Value (For IDCOL)": 5000000.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 03", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.00041713293817827787, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 18.0, "Name of The Borrowers": "Pacific Bangladesh Telecom Limited (PBTL)", "Unit": "LIU", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "315/2019", "Suit Filing Date": "2019-07-11", "Suit Value (For IDCOL)": 108941717.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.009088635700479289, "Suit Value (For IDCOL)After Adjusment ": 108941717.0, "Percentage of Total Loan after Adjustment": 0.009245060745845548, "Percentage After Recovery Amount": 0.009245060745845548}, {"SN": 19.0, "Name of The Borrowers": "ESPL", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "NI suit", "Suit Number": "15469/2020", "Suit Filing Date": "", "Suit Value (For IDCOL)": 42830000.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 04", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.0035731607484351282, "Suit Value (For IDCOL)After Adjusment ": 42830000.0, "Percentage of Total Loan after Adjustment": 0.003634658628930594, "Percentage After Recovery Amount": 0.003634658628930594}, {"SN": 20.0, "Name of The Borrowers": "ESPL", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "NI suit", "Suit Number": "15468/2020", "Suit Filing Date": "", "Suit Value (For IDCOL)": 58145284.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 04", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.004850862631226082, "Suit Value (For IDCOL)After Adjusment ": 58145284.0, "Percentage of Total Loan after Adjustment": 0.004934351114224142, "Percentage After Recovery Amount": 0.004934351114224142}, {"SN": 21.0, "Name of The Borrowers": "ESPL", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "NI suit", "Suit Number": "15470/2020", "Suit Filing Date": "", "Suit Value (For IDCOL)": 60000000.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 07", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.005005595258139334, "Suit Value (For IDCOL)After Adjusment ": 60000000.0, "Percentage of Total Loan after Adjustment": 0.005091746853510055, "Percentage After Recovery Amount": 0.005091746853510055}, {"SN": 22.0, "Name of The Borrowers": "ESPL", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "NI suit", "Suit Number": "15467/2020", "Suit Filing Date": "", "Suit Value (For IDCOL)": 60000000.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 04", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.005005595258139334, "Suit Value (For IDCOL)After Adjusment ": 60000000.0, "Percentage of Total Loan after Adjustment": 0.005091746853510055, "Percentage After Recovery Amount": 0.005091746853510055}, {"SN": 23.0, "Name of The Borrowers": "Hilful Fuzul Samaj Kallyan Sangstha (HFSKS)", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "253/2020", "Suit Filing Date": "", "Suit Value (For IDCOL)": 1728998374.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Tanjib Alam & Associates", "Percentage of Total Loan": 0.144244434370417, "Suit Value (For IDCOL)After Adjusment ": 1728998374.0, "Percentage of Total Loan after Adjustment": 0.14672703384230834, "Percentage After Recovery Amount": 0.14672703384230834}, {"SN": 24.0, "Name of The Borrowers": "MAKS Renewable Energy Limited - MAKS SHS", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 0, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "Artha Rin", "Suit Number": "310/2021", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 25.0, "Name of The Borrowers": "Phenix Agro Limited - PAL", "Unit": "Bio Electricity", "Total Number of Suits Filed": 1, "Active Suit": 0, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "NI suit", "Suit Number": "209/2021", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "CMM Court # 15", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 26.0, "Name of The Borrowers": "Thermex Trade Limited", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 0, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "177/2022", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 27.0, "Name of The Borrowers": "Development of Poor Society (DOPS)", "Unit": "Biogas ", "Total Number of Suits Filed": 1, "Active Suit": 0, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "Artha Rin", "Suit Number": "282/2022", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": "", "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 28.0, "Name of The Borrowers": "MAKS Renewable Energy Limited - MAKS SHS", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Execution", "Suit Number": "  646/2022", "Suit Filing Date": "", "Suit Value (For IDCOL)": 48524847.44, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.004048262437459977, "Suit Value (For IDCOL)After Adjusment ": 48524847.44, "Percentage of Total Loan after Adjustment": 0.004117937321161258, "Percentage After Recovery Amount": 0.004117937321161258}, {"SN": 29.0, "Name of The Borrowers": "Banglalion Communications Limited ", "Unit": "LIU", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "241/2022", "Suit Filing Date": "", "Suit Value (For IDCOL)": 2000000.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 07", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.00016685317527131115, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 30.0, "Name of The Borrowers": "Makrail Auto Green Bricks Limited (MAGBL)", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "1386/2022", "Suit Filing Date": "", "Suit Value (For IDCOL)": 28542504.0, "Proceeding Court": "Joint Session Judge Court # 05", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.00238120371129705, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 31.0, "Name of The Borrowers": "Sustainable Energy & Agro Resources SEAL)", "Unit": "Bio Electricity", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "1411/2022", "Suit Filing Date": "", "Suit Value (For IDCOL)": 8000001.0, "Proceeding Court": "Joint Session Judge Court # 07", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.0006674127845118323, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 32.0, "Name of The Borrowers": "Banglalion Communications Limited ", "Unit": "LIU", "Total Number of Suits Filed": 1, "Active Suit": 0, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "354/2022", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 33.0, "Name of The Borrowers": "Banglalion Communications Limited ", "Unit": "LIU", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Execution", "Suit Number": "355/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 292128494.4, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.024371283438933716, "Suit Value (For IDCOL)After Adjusment ": 292128494.4, "Percentage of Total Loan after Adjustment": 0.024790739036363828, "Percentage After Recovery Amount": 0.024790739036363828}, {"SN": 34.0, "Name of The Borrowers": "Makrail Auto Green Bricks Limited (MAGBL)", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "01 of 2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 28542504.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 02", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.00238120371129705, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 35.0, "Name of The Borrowers": "Makrail Auto Green Bricks Limited (MAGBL)", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "02 of 2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 28542504.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 02", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.00238120371129705, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 36.0, "Name of The Borrowers": "A H Auto Bricks Limited - AHAL", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 0, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "Artha Rin", "Suit Number": "45/2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 37.0, "Name of The Borrowers": "A H Auto Bricks Limited - AHAL", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Execution", "Suit Number": "1165/2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 206043566.99660003, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.017189511698804925, "Suit Value (For IDCOL)After Adjusment ": 206043566.99660003, "Percentage of Total Loan after Adjustment": 0.01748536139901544, "Percentage After Recovery Amount": 0.01748536139901544}, {"SN": 38.0, "Name of The Borrowers": "Banglalion Communications Limited", "Unit": "LIU", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "NI suit", "Suit Number": "73/2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 2000000.0, "Proceeding Court": "Joint Metropolitan Session Judge Court # 07", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.00016685317527131115, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 39.0, "Name of The Borrowers": "Srizony Bangladesh (SRIZONY)", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "158/2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 922405121.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.07695311166268398, "Suit Value (For IDCOL)After Adjusment ": 922405121.0, "Percentage of Total Loan after Adjustment": 0.07827755620855519, "Percentage After Recovery Amount": 0.07827755620855519}, {"SN": 40.0, "Name of The Borrowers": "BRIDGE", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "159/2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 291828665.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.024346269695218872, "Suit Value (For IDCOL)After Adjusment ": 291828665.0, "Percentage of Total Loan after Adjustment": 0.024765294779629833, "Percentage After Recovery Amount": 0.024765294779629833}, {"SN": 41.0, "Name of The Borrowers": "Resource Development Foundation (RDF)", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "177/2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 364350127.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.030396487800227738, "Suit Value (For IDCOL)After Adjusment ": 364350127.0, "Percentage of Total Loan after Adjustment": 0.030919643545470648, "Percentage After Recovery Amount": 0.030919643545470648}, {"SN": 42.0, "Name of The Borrowers": "Rural Services Foundation (RSF)", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "178/2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 2680936038.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.22366134531979426, "Suit Value (For IDCOL)After Adjusment ": 2680936038.0, "Percentage of Total Loan after Adjustment": 0.22751079393247023, "Percentage After Recovery Amount": 0.22751079393247023}, {"SN": 43.0, "Name of The Borrowers": "Makrail Auto Green Bricks Limited (MAGBL)", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin ", "Suit Number": " 221/2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 390277001.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.03255947842610734, "Suit Value (For IDCOL)After Adjusment ": 390277001.0, "Percentage of Total Loan after Adjustment": 0.03311986153065151, "Percentage After Recovery Amount": 0.03311986153065151}, {"SN": 44.0, "Name of The Borrowers": "Solar En Foudation (SEF)", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "947/2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 595026138.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.04964100024736269, "Suit Value (For IDCOL)After Adjusment ": 595026138.0, "Percentage of Total Loan after Adjustment": 0.05049537443196233, "Percentage After Recovery Amount": 0.05049537443196233}, {"SN": 45.0, "Name of The Borrowers": "Sustainable Energy & Agro Resources (SEAL)", "Unit": "Bio Electricity", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "991/2023", "Suit Filing Date": "", "Suit Value (For IDCOL)": 163656059.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.013653266548269519, "Suit Value (For IDCOL)After Adjusment ": 163656059.0, "Percentage of Total Loan after Adjustment": 0.013888253724518431, "Percentage After Recovery Amount": 0.013888253724518431}, {"SN": 46.0, "Name of The Borrowers": "Kushiyara Auto Bricks Limited (KABL)", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "08/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 616665460.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.05144629504057186, "Suit Value (For IDCOL)After Adjusment ": 616665460.0, "Percentage of Total Loan after Adjustment": 0.052331740260388844, "Percentage After Recovery Amount": 0.052331740260388844}, {"SN": 47.0, "Name of The Borrowers": "Green Housing & Energy Limited", "Unit": "Biogas ", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "16/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 10112963.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Sadat Sarwat & Associates", "Percentage of Total Loan": 0.0008436899939756424, "Suit Value (For IDCOL)After Adjusment ": 10112963.0, "Percentage of Total Loan after Adjustment": 0.0008582107922485601, "Percentage After Recovery Amount": 0.0008582107922485601}, {"SN": 48.0, "Name of The Borrowers": "Green Housing & Energy Limited", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "76/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 241891982.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.02018022263468542, "Suit Value (For IDCOL)After Adjusment ": 241891982.0, "Percentage of Total Loan after Adjustment": 0.02052754563729685, "Percentage After Recovery Amount": 0.02052754563729685}, {"SN": 49.0, "Name of The Borrowers": "Green Housing & Energy Limited-SIP-1", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "95/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 3193812.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Sadat Sarwat & Associates", "Percentage of Total Loan": 0.0002664488367098084, "Suit Value (For IDCOL)After Adjusment ": 3193812.0, "Percentage of Total Loan after Adjustment": 0.0002710347033617109, "Percentage After Recovery Amount": 0.0002710347033617109}, {"SN": 50.0, "Name of The Borrowers": "Green Housing & Energy Limited-SIP-2", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "96/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 15076201.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Sadat Sarwat & Associates", "Percentage of Total Loan": 0.0012577560039392583, "Suit Value (For IDCOL)After Adjusment ": 15076201.0, "Percentage of Total Loan after Adjustment": 0.001279403316743919, "Percentage After Recovery Amount": 0.001279403316743919}, {"SN": 51.0, "Name of The Borrowers": "Survivor\u2019s-Sancred Solar System Limited (4SL)", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 0, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "Artha Rin", "Suit Number": "645/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 52.0, "Name of The Borrowers": "A H Auto Bricks Limited - AHAL", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Execution", "Suit Number": "82/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Artha Rin Adalat # Mymensing", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 53.0, "Name of The Borrowers": "A H Auto Bricks Limited - AHAL", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Execution", "Suit Number": "005/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Artha Rin Adalat # Dinajpur", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 54.0, "Name of The Borrowers": "Thermex Trade Limited", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Execution", "Suit Number": "246/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 51116671.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.004264489432824474, "Suit Value (For IDCOL)After Adjusment ": 51116671.0, "Percentage of Total Loan after Adjustment": 0.004337885812102644, "Percentage After Recovery Amount": 0.004337885812102644}, {"SN": 55.0, "Name of The Borrowers": "Thermex Trade Limited", "Unit": "IEEF", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Execution", "Suit Number": "73/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Artha Rin Adalat # 02 (Gazipur)", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 56.0, "Name of The Borrowers": "Risda Bangladesh", "Unit": "SHS", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "09/2025", "Suit Filing Date": "", "Suit Value (For IDCOL)": 249610375.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.020824141824706353, "Suit Value (For IDCOL)After Adjusment ": 249610375.0, "Percentage of Total Loan after Adjustment": 0.021182547358495247, "Percentage After Recovery Amount": 0.021182547358495247}, {"SN": 57.0, "Name of The Borrowers": "Piya Auto Bricks Ltd", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Rin", "Suit Number": "90/2025", "Suit Filing Date": "", "Suit Value (For IDCOL)": 221608694.0, "Proceeding Court": "Artha Rin Adalat # 02", "Legal Counsel": "Lex Juris", "Percentage of Total Loan": 0.01848805713081418, "Suit Value (For IDCOL)After Adjusment ": 221608694.0, "Percentage of Total Loan after Adjustment": 0.018806256173082878, "Percentage After Recovery Amount": 0.018806256173082878}, {"SN": 58.0, "Name of The Borrowers": "Save Our Urban Life - SOUL", "Unit": "Biogas ", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Money Execution", "Suit Number": "32/2024", "Suit Filing Date": "", "Suit Value (For IDCOL)": 5827111.0, "Proceeding Court": "District Judge Court, Dhaka", "Legal Counsel": "Rahman's Chamber", "Percentage of Total Loan": 0.0004861359865041926, "Suit Value (For IDCOL)After Adjusment ": 5827111.0, "Percentage of Total Loan after Adjustment": 0.0004945029016550638, "Percentage After Recovery Amount": 0.0004945029016550638}, {"SN": 59.0, "Name of The Borrowers": "Nowhata Green Bricks Limited - NGBL", "Unit": "IEEF-Brick", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "Artha Rin", "Suit Number": "544/2025", "Suit Filing Date": "", "Suit Value (For IDCOL)": 48859119.0, "Proceeding Court": "Artha Rin Adalat # 01", "Legal Counsel": "Lex Juris", "Percentage of Total Loan": 0.0040761495730544245, "Suit Value (For IDCOL)After Adjusment ": 48859119.0, "Percentage of Total Loan after Adjustment": 0.004146304423892056, "Percentage After Recovery Amount": 0.004146304423892056}, {"SN": 60.0, "Name of The Borrowers": "Survivor\u2019s-Sancred Solar System Limited (4SL)", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "Artha Execution", "Suit Number": "1568/2025", "Suit Filing Date": "", "Suit Value (For IDCOL)": 10870919.82, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Legal Sanctuary", "Percentage of Total Loan": 0.0009069237450434152, "Suit Value (For IDCOL)After Adjusment ": 10870919.82, "Percentage of Total Loan after Adjustment": 0.0009225328631374182, "Percentage After Recovery Amount": 0.0009225328631374182}, {"SN": 61.0, "Name of The Borrowers": "Salek Soalr Power Limited (SSPL)", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Criminal (C.R)", "Suit Number": "994/2025", "Suit Filing Date": "", "Suit Value (For IDCOL)": 0.0, "Proceeding Court": "Chief Metropolitan Magistrage Court, Dhaka", "Legal Counsel": "Abdur Razzaque & Associates", "Percentage of Total Loan": 0.0, "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 62.0, "Name of The Borrowers": "Salek Soalr Power Limited (SSPL)- SIP 02", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "Artha Rin", "Suit Number": "1630/2025", "Suit Filing Date": "", "Suit Value (For IDCOL)": 67016051.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Azad & Co.", "Percentage of Total Loan": 0.0055909204517470635, "Suit Value (For IDCOL)After Adjusment ": 67016051.0, "Percentage of Total Loan after Adjustment": 0.005687146113565323, "Percentage After Recovery Amount": 0.005687146113565323}, {"SN": 63.0, "Name of The Borrowers": "Salek Soalr Power Limited (SSPL)- SIP 03", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "Artha Rin", "Suit Number": "1629/2025", "Suit Filing Date": "", "Suit Value (For IDCOL)": 158936981.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Azad & Co.", "Percentage of Total Loan": 0.013259569973943026, "Suit Value (For IDCOL)After Adjusment ": 158936981.0, "Percentage of Total Loan after Adjustment": 0.013487781215218956, "Percentage After Recovery Amount": 0.013487781215218956}, {"SN": 64.0, "Name of The Borrowers": "Salek Soalr Power Limited (SSPL)- SIP 04", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 0, "Suit Type": "Artha Rin", "Suit Number": "1628/2025", "Suit Filing Date": "", "Suit Value (For IDCOL)": 134385522.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Azad & Co.", "Percentage of Total Loan": 0.011211325528096321, "Suit Value (For IDCOL)After Adjusment ": 134385522.0, "Percentage of Total Loan after Adjustment": 0.011404284313346771, "Percentage After Recovery Amount": 0.011404284313346771}, {"SN": 65.0, "Name of The Borrowers": "Development of Poor Society (DOPS)", "Unit": "Biogas ", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "Artha Execution", "Suit Number": "66/2026", "Suit Filing Date": "", "Suit Value (For IDCOL)": 4626695.0, "Proceeding Court": "Artha Rin Adalat # 04", "Legal Counsel": "Bakiruddin Bhuiyan & Associates", "Percentage of Total Loan": 0.00038598937588094946, "Suit Value (For IDCOL)After Adjusment ": 4626695.0, "Percentage of Total Loan after Adjustment": 0.0003926326618066784, "Percentage After Recovery Amount": 0.0003926326618066784}, {"SN": 66.0, "Name of The Borrowers": "Salek Soalr Power Limited (SSPL)- SIP 02", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "NI suit", "Suit Number": "43/2026", "Suit Filing Date": "", "Suit Value (For IDCOL)": 2835706.0, "Proceeding Court": "CMM Court # 20", "Legal Counsel": "Azad & Co.", "Percentage of Total Loan": "", "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 67.0, "Name of The Borrowers": "Salek Soalr Power Limited (SSPL)- SIP 03", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "NI suit", "Suit Number": "44/2026", "Suit Filing Date": "", "Suit Value (For IDCOL)": 10039136.0, "Proceeding Court": "CMM Court # 20", "Legal Counsel": "Azad & Co.", "Percentage of Total Loan": "", "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}, {"SN": 68.0, "Name of The Borrowers": "Salek Soalr Power Limited (SSPL)- SIP 04", "Unit": "SIP", "Total Number of Suits Filed": 1, "Active Suit": 1, "Number Suit Value Adjusted or Regular Value": 1, "Suit Type": "NI suit", "Suit Number": "45/2026", "Suit Filing Date": "", "Suit Value (For IDCOL)": 8145971.0, "Proceeding Court": "CMM Court # 20", "Legal Counsel": "Azad & Co.", "Percentage of Total Loan": "", "Suit Value (For IDCOL)After Adjusment ": 0.0, "Percentage of Total Loan after Adjustment": 0.0, "Percentage After Recovery Amount": 0.0}]};
+
+        let charts = {};
+        let filteredData = dashboardData.raw_data;
+
+        // Format currency
+        function formatCurrency(value) {
+            return '৳' + (value / 1000000).toFixed(2) + 'M';
+        }
+
+        function formatCurrencyShort(value) {
+            if (value >= 1000000000) {
+                return '৳' + (value / 1000000000).toFixed(2) + 'B';
+            }
+            return '৳' + (value / 1000000).toFixed(2) + 'M';
+        }
+
+        // Initialize filters
+        function initializeFilters() {
+            const lawFirms = [...new Set(dashboardData.raw_data.map(d => d['Legal Counsel']).filter(f => f))];
+            const suitTypes = [...new Set(dashboardData.raw_data.map(d => d['Suit Type']).filter(f => f))];
+            const units = [...new Set(dashboardData.raw_data.map(d => d['Unit']).filter(f => f))];
+
+            const lawFirmSelect = document.getElementById('lawFirmFilter');
+            const suitTypeSelect = document.getElementById('suitTypeFilter');
+            const unitSelect = document.getElementById('unitFilter');
+
+            lawFirms.forEach(firm => {
+                const option = document.createElement('option');
+                option.value = firm;
+                option.textContent = firm;
+                lawFirmSelect.appendChild(option);
+            });
+
+            suitTypes.forEach(type => {
+                const option = document.createElement('option');
+                option.value = type;
+                option.textContent = type;
+                suitTypeSelect.appendChild(option);
+            });
+
+            units.forEach(unit => {
+                const option = document.createElement('option');
+                option.value = unit;
+                option.textContent = unit;
+                unitSelect.appendChild(option);
+            });
+
+            lawFirmSelect.addEventListener('change', applyFilters);
+            suitTypeSelect.addEventListener('change', applyFilters);
+            unitSelect.addEventListener('change', applyFilters);
+        }
+
+        // Apply filters
+        function applyFilters() {
+            const lawFirm = document.getElementById('lawFirmFilter').value;
+            const suitType = document.getElementById('suitTypeFilter').value;
+            const unit = document.getElementById('unitFilter').value;
+
+            filteredData = dashboardData.raw_data.filter(row => {
+                return (lawFirm === 'all' || row['Legal Counsel'] === lawFirm) &&
+                       (suitType === 'all' || row['Suit Type'] === suitType) &&
+                       (unit === 'all' || row['Unit'] === unit);
+            });
+
+            updateDashboard();
+        }
+
+        // Update KPIs
+        function updateKPIs() {
+            const totalSuits = filteredData.reduce((sum, row) => sum + row['Total Number of Suits Filed'], 0);
+            const activeSuits = filteredData.reduce((sum, row) => sum + row['Active Suit'], 0);
+            const totalValue = filteredData.reduce((sum, row) => sum + row['Suit Value (For IDCOL)'], 0);
+            const avgValue = totalValue / filteredData.length;
+            const borrowers = new Set(filteredData.map(d => d['Name of The Borrowers'])).size;
+            const lawFirms = new Set(filteredData.map(d => d['Legal Counsel']).filter(f => f)).size;
+
+            document.getElementById('totalSuits').textContent = totalSuits.toLocaleString();
+            document.getElementById('activeSuits').textContent = activeSuits.toLocaleString();
+            document.getElementById('totalValue').textContent = formatCurrencyShort(totalValue);
+            document.getElementById('avgValue').textContent = formatCurrency(avgValue);
+            document.getElementById('totalBorrowers').textContent = borrowers.toLocaleString();
+            document.getElementById('totalLawFirms').textContent = lawFirms.toLocaleString();
+        }
+
+        // Create charts
+        function createCharts() {
+            const chartConfig = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: '#94a3b8',
+                            font: { family: 'IBM Plex Sans', size: 12 }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        ticks: { color: '#94a3b8' },
+                        grid: { color: '#334155' }
+                    },
+                    x: {
+                        ticks: { color: '#94a3b8' },
+                        grid: { color: '#334155' }
+                    }
+                }
+            };
+
+            // Law Firm Chart
+            const lawFirmData = {};
+            filteredData.forEach(row => {
+                const firm = row['Legal Counsel'] || 'Unknown';
+                if (!lawFirmData[firm]) lawFirmData[firm] = 0;
+                lawFirmData[firm] += row['Suit Value (For IDCOL)'];
+            });
+
+            const lawFirmSorted = Object.entries(lawFirmData)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+
+            if (charts.lawFirm) charts.lawFirm.destroy();
+            charts.lawFirm = new Chart(document.getElementById('lawFirmChart'), {
+                type: 'bar',
+                data: {
+                    labels: lawFirmSorted.map(d => d[0]),
+                    datasets: [{
+                        label: 'Suit Value (৳M)',
+                        data: lawFirmSorted.map(d => d[1] / 1000000),
+                        backgroundColor: 'rgba(59, 130, 246, 0.8)',
+                        borderColor: 'rgba(96, 165, 250, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    ...chartConfig,
+                    indexAxis: 'y'
+                }
+            });
+
+            // Suit Type Chart
+            const suitTypeData = {};
+            filteredData.forEach(row => {
+                const type = row['Suit Type'] || 'Unknown';
+                if (!suitTypeData[type]) suitTypeData[type] = 0;
+                suitTypeData[type] += row['Suit Value (For IDCOL)'];
+            });
+
+            if (charts.suitType) charts.suitType.destroy();
+            charts.suitType = new Chart(document.getElementById('suitTypeChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(suitTypeData),
+                    datasets: [{
+                        data: Object.values(suitTypeData).map(v => v / 1000000),
+                        backgroundColor: [
+                            'rgba(59, 130, 246, 0.8)',
+                            'rgba(16, 185, 129, 0.8)',
+                            'rgba(245, 158, 11, 0.8)',
+                            'rgba(239, 68, 68, 0.8)',
+                            'rgba(139, 92, 246, 0.8)'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                color: '#94a3b8',
+                                font: { family: 'IBM Plex Sans', size: 12 }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Unit Chart
+            const unitData = {};
+            filteredData.forEach(row => {
+                const unit = row['Unit'] || 'Unknown';
+                if (!unitData[unit]) unitData[unit] = 0;
+                unitData[unit] += row['Suit Value (For IDCOL)'];
+            });
+
+            const unitSorted = Object.entries(unitData)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+
+            if (charts.unit) charts.unit.destroy();
+            charts.unit = new Chart(document.getElementById('unitChart'), {
+                type: 'bar',
+                data: {
+                    labels: unitSorted.map(d => d[0]),
+                    datasets: [{
+                        label: 'Suit Value (৳M)',
+                        data: unitSorted.map(d => d[1] / 1000000),
+                        backgroundColor: 'rgba(16, 185, 129, 0.8)',
+                        borderColor: 'rgba(16, 185, 129, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: chartConfig
+            });
+
+            // Court Chart
+            const courtData = {};
+            filteredData.forEach(row => {
+                const court = row['Proceeding Court'] || 'Unknown';
+                if (!courtData[court]) courtData[court] = 0;
+                courtData[court] += row['Suit Value (For IDCOL)'];
+            });
+
+            const courtSorted = Object.entries(courtData)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+
+            if (charts.court) charts.court.destroy();
+            charts.court = new Chart(document.getElementById('courtChart'), {
+                type: 'bar',
+                data: {
+                    labels: courtSorted.map(d => d[0]),
+                    datasets: [{
+                        label: 'Suit Value (৳M)',
+                        data: courtSorted.map(d => d[1] / 1000000),
+                        backgroundColor: 'rgba(245, 158, 11, 0.8)',
+                        borderColor: 'rgba(245, 158, 11, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    ...chartConfig,
+                    indexAxis: 'y'
+                }
+            });
+        }
+
+        // Update tables
+        function updateTables() {
+            // Law Firm Performance Table
+            const lawFirmData = {};
+            filteredData.forEach(row => {
+                const firm = row['Legal Counsel'] || 'Unknown';
+                if (!lawFirmData[firm]) {
+                    lawFirmData[firm] = { value: 0, suits: 0, active: 0 };
+                }
+                lawFirmData[firm].value += row['Suit Value (For IDCOL)'];
+                lawFirmData[firm].suits += row['Total Number of Suits Filed'];
+                lawFirmData[firm].active += row['Active Suit'];
+            });
+
+            const lawFirmTableBody = document.querySelector('#lawFirmTable tbody');
+            lawFirmTableBody.innerHTML = '';
+
+            Object.entries(lawFirmData)
+                .sort((a, b) => b[1].value - a[1].value)
+                .forEach(([firm, data]) => {
+                    const avgValue = data.value / data.suits;
+                    const row = `
+                        <tr>
+                            <td>${firm}</td>
+                            <td>${formatCurrency(data.value)}</td>
+                            <td>${data.suits}</td>
+                            <td>${data.active}</td>
+                            <td>${formatCurrency(avgValue)}</td>
+                            <td><span class="badge ${data.active > 0 ? 'badge-success' : 'badge-info'}">
+                                ${data.active > 0 ? 'Active' : 'Closed'}
+                            </span></td>
+                        </tr>
+                    `;
+                    lawFirmTableBody.innerHTML += row;
+                });
+
+            // Details Table
+            const detailsTableBody = document.querySelector('#detailsTable tbody');
+            detailsTableBody.innerHTML = '';
+
+            filteredData.slice(0, 50).forEach(row => {
+                const detailRow = `
+                    <tr>
+                        <td>${row['Name of The Borrowers']}</td>
+                        <td>${row['Unit']}</td>
+                        <td>${row['Suit Type']}</td>
+                        <td>${row['Legal Counsel']}</td>
+                        <td>${formatCurrency(row['Suit Value (For IDCOL)'])}</td>
+                        <td>${row['Suit Filing Date']}</td>
+                        <td>${row['Proceeding Court']}</td>
+                    </tr>
+                `;
+                detailsTableBody.innerHTML += detailRow;
+            });
+        }
+
+        // Update dashboard
+        function updateDashboard() {
+            updateKPIs();
+            createCharts();
+            updateTables();
+        }
+
+        // Initialize
+        initializeFilters();
+        updateDashboard();
+    </script>
+</body>
+</html>
